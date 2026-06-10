@@ -1,0 +1,25 @@
+use Riik;
+
+select * from AADRESS;
+select * from ISIK;
+select * from ELAMINE;
+
+INSERT INTO AADRESS (riik, linn, tanav, maja, korter, postiindeks)
+VALUES ('Eesti', 'Tallinn', 'Pärnu mnt', '10', '5', '10148');
+
+INSERT INTO ISIK (eesnimi, perenimi, isikukood, sugu)
+VALUES ('Mari', 'Kersti', '49001010002', 'naine');
+
+INSERT INTO ELAMINE (isik_ID, aadress_ID, alates, kuni, kommentaar)
+VALUES (1, 1, '2020-01-01', '2021-01-01', 'põhielukoht');
+
+ALTER TABLE ISIK ADD test VARCHAR(10);
+
+CREATE TABLE TEST (id INT);
+
+INSERT INTO ELAMINE (isik_ID, aadress_ID, alates, kuni, kommentaar)
+VALUES (1, 1, '2024-06-01', NULL, 'isikNimi test insert');
+
+
+UPDATE ELAMINE SET kommentaar = 'isikNimi test update' WHERE elamine_ID = 1;
+
