@@ -1,0 +1,259 @@
+create database Riik;
+use Riik;
+
+-- Таблица AADRESS (Адрес)
+CREATE TABLE AADRESS (
+    aadress_ID  INT          PRIMARY KEY IDENTITY(1,1),
+    riik        VARCHAR(100),
+    linn        VARCHAR(100),
+    tanav       VARCHAR(150),
+    maja        VARCHAR(20),
+    korter      VARCHAR(20),
+    postiindeks VARCHAR(20)
+);
+
+-- Таблица ISIK (Личность)
+CREATE TABLE ISIK (
+    isik_ID   INT         PRIMARY KEY IDENTITY(1,1),
+    eesnimi   VARCHAR(100),
+    perenimi  VARCHAR(100),
+    isikukood VARCHAR(20) UNIQUE,
+    sugu      VARCHAR(20)
+);
+
+-- Таблица ELAMINE (Проживание)
+CREATE TABLE ELAMINE (
+    elamine_ID INT          PRIMARY KEY IDENTITY(1,1),
+    isik_ID    INT,
+    aadress_ID INT,
+    alates     DATE,
+    kuni       DATE,
+    kommentaar VARCHAR(255),
+
+
+
+ALTER TABLE ELAMINE ADD CONSTRAINT FK_ELAMINE_ISIK 
+    FOREIGN KEY (isik_ID) REFERENCES ISIK(isik_ID);
+
+ALTER TABLE ELAMINE ADD CONSTRAINT FK_ELAMINE_AADRESS 
+    FOREIGN KEY (aadress_ID) REFERENCES AADRESS(aadress_ID);
+
+
+
+    -- Права на ELAMINE
+GRANT INSERT, UPDATE, SELECT ON ELAMINE TO isikNimi;
+
+-- Права на ISIK
+GRANT INSERT, UPDATE, SELECT ON ISIK TO isikNimi;
+
+-- Права на AADRESS (только просмотр)
+GRANT SELECT ON AADRESS TO isikNimi;
+
+
+
+-- Добавляем адрес
+INSERT INTO AADRESS (riik, linn, tanav, maja, korter, postiindeks)
+VALUES ('Eesti', 'Tallinn', 'Pärnu mnt', '10', '5', '10148');
+
+-- Добавляем человека
+INSERT INTO ISIK (eesnimi, perenimi, isikukood, sugu)
+VALUES ('Mari', 'Mägi', '49001010001', 'naine');
+
+-- Добавляем проживание (связываем человека с адресом)
+INSERT INTO ELAMINE (isik_ID, aadress_ID, alates, kuni, kommentaar)
+VALUES (1, 1, '2020-01-01', '2021-01-01', 'põhielukoht');
+
+
+
+CREATE TABLE LOGI (
+id INT PRIMARY KEY IDENTITY(1,1),
+kasutaja VARCHAR(100),
+kuupaev DATETIME,
+sisestatudAndmed  VARCHAR(255)
+);
+
+
+
+--ВАЖНЫЕ ТРИГЕРЫ
+CREATE TRIGGER ELAMINE_INSERT
+ON ELAMINE
+AFTER INSERT
+AS
+BEGIN
+    INSERT INTO LOGI (kasutaja, kuupaev, sisestatudAndmed)
+    SELECT 
+        SYSTEM_USER,
+        GETDATE(),
+        CONCAT('INSERT ELAMINE: isik_ID=', isik_ID, 
+               ' aadress_ID=', aadress_ID, 
+               ' alates=', alates)
+    FROM inserted;
+END;
+
+CREATE TRIGGER ELAMINE_UPDATE
+ON ELAMINE
+AFTER UPDATE
+AS
+BEGIN
+    INSERT INTO LOGI (kasutaja, kuupaev, sisestatudAndmed)
+    SELECT 
+        SYSTEM_USER,
+        GETDATE(),
+        CONCAT('UPDATE ELAMINE: isik_ID=', isik_ID, 
+               ' aadress_ID=', aadress_ID, 
+               ' alates=', alates)
+    FROM inserted;
+END;
+--ВАЖНЫЕ ТРИГЕРЫ
+
+
+
+--ДОПОЛНИТЕЛЬНЫЕ ТРИГЕРЫ
+CREATE TRIGGER ISIK_INSERT
+ON ISIK
+AFTER INSERT
+AS
+BEGIN
+    INSERT INTO LOGI (kasutaja, kuupaev, sisestatudAndmed)
+    SELECT 
+        SYSTEM_USER,
+        GETDATE(),
+        CONCAT('INSERT ISIK: eesnimi=', eesnimi, 
+               ' perenimi=', perenimi, 
+               ' isikukood=', isikukood)
+    FROM inserted;
+END;
+
+CREATE TRIGGER ISIK_UPDATE
+ON ISIK
+AFTER UPDATE
+AS
+BEGIN
+    INSERT INTO LOGI (kasutaja, kuupaev, sisestatudAndmed)
+    SELECT 
+        SYSTEM_USER,
+        GETDATE(),
+        CONCAT('UPDATE ISIK: eesnimi=', eesnimi, 
+               ' perenimi=', perenimi, 
+               ' isikukood=', isikukood)
+    FROM inserted;
+END;
+
+
+CREATE TRIGGER AADRESS_INSERT
+ON AADRESS
+AFTER INSERT
+AS
+BEGIN
+    INSERT INTO LOGI (kasutaja, kuupaev, sisestatudAndmed)
+    SELECT 
+        SYSTEM_USER,
+        GETDATE(),
+        CONCAT('INSERT AADRESS: riik=', riik, 
+               ' linn=', linn, 
+               ' tanav=', tanav)
+    FROM inserted;
+END;
+
+CREATE TRIGGER AADRESS_UPDATE
+ON AADRESS
+AFTER UPDATE
+AS
+BEGIN
+    INSERT INTO LOGI (kasutaja, kuupaev, sisestatudAndmed)
+    SELECT 
+        SYSTEM_USER,
+        GETDATE(),
+        CONCAT('UPDATE AADRESS: riik=', riik, 
+               ' linn=', linn, 
+               ' tanav=', tanav)
+    FROM inserted;
+END;
+--ДОПОЛНИТЕЛЬНЫЕ ТРИГЕРЫ
+
+UPDATE ELAMINE SET kommentaar = 'test' WHERE elamine_ID = 1;
+
+SELECT * FROM LOGI;
+
+
+INSERT INTO ELAMINE (isik_ID, aadress_ID, alates, kuni, kommentaar)
+VALUES (1, 1, '2024-01-01', '2025-01-01', 'test insert');
+
+SELECT * FROM LOGI;
+
+select * from AADRESS;
+select * from ISIK;
+select * from ELAMINE;
+
+
+SELECT * FROM LOGI;
+
+
+
+-- procedure mis otsib isikuid eesnime 1 tähe järgi
+CREATE PROCEDURE otsing1tahte
+    @taht CHAR(1)
+AS
+BEGIN
+    SELECT * FROM ISIK WHERE eesnimi LIKE @taht + '%';
+END;
+-- kutse
+EXEC otsing1tahte 'M';
+
+
+-- procedure mis uuendab kommentaari elamine_ID järgi
+CREATE PROCEDURE uuendaElamine
+    @id INT,
+    @uus_kommentaar VARCHAR(255)
+AS
+BEGIN
+    SELECT * FROM ELAMINE;
+    UPDATE ELAMINE SET kommentaar = @uus_kommentaar
+    WHERE elamine_ID = @id;
+END;
+-- kutse
+EXEC uuendaElamine 1, 'uus kommentaar';
+
+-- procedure mis lisab INSERT andmeid tabelisse ISIK
+CREATE PROCEDURE lisaIsik
+    @eesnimi VARCHAR(100)
+AS
+BEGIN
+    INSERT INTO ISIK(eesnimi) VALUES (@eesnimi);
+    SELECT * FROM ISIK;
+END;
+-- kutse
+EXEC lisaIsik 'Marko';
+
+
+
+
+
+-- Все люди:
+CREATE VIEW V_ISIK AS
+SELECT eesnimi, perenimi FROM ISIK;
+
+--Все адреса
+CREATE VIEW V_AADRESS AS
+SELECT riik, linn FROM AADRESS;
+
+--Активные проживания
+CREATE VIEW V_ELAMINE AS
+SELECT isik_ID, aadress_ID, alates FROM ELAMINE
+WHERE kuni IS NULL;
+
+SELECT * FROM V_ISIK;
+SELECT * FROM V_AADRESS;
+SELECT * FROM V_ELAMINE;
+
+
+CREATE PROCEDURE loendaAadressid
+@isik_ID INT
+AS
+BEGIN
+    SELECT COUNT(*) AS aadresseArv 
+    FROM ELAMINE 
+    WHERE isik_ID = @isik_ID;
+END;
+
+EXEC loendaAadressid 1;
